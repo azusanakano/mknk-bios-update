@@ -1,3 +1,10 @@
+mknk-bios-update (0.1.3) noble; urgency=medium
+
+  * Show the official Fujitsu procedure on hold for the FMVU24011.
+  * Accept model-specific query parameters on manufacturer help links.
+
+ -- MKNK BIOS Update contributors <mknk-bios-update@localhost>  Fri, 04 Dec 2026 10:00:00 +0900
+
 mknk-bios-update (0.1.2) noble; urgency=medium
 
   * Verify the live fwupd delivery method and authenticate explicit desktop access.

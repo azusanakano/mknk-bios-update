@@ -151,7 +151,7 @@ class ObservationTest(unittest.TestCase):
         self.assertIsNone(obs["running"])
 
     def test_model_instructions_require_exact_dmi_and_any_observed_guid(self):
-        support = "https://vendor.example/notebook/update"
+        support = "https://vendor.example/notebook/update?product=NB-16&lang=ja"
         recovery = "https://vendor.example/notebook/recovery"
         self.profile.update(support_url=support, recovery_url=recovery)
         obs = hw.observe()
@@ -164,11 +164,47 @@ class ObservationTest(unittest.TestCase):
         (fw.DMI / "board_version").write_text("different revision")
         self.assertEqual(hw.observe()["support_url"], "")
 
+    def test_fmvu24011_catalog_hold_offers_the_official_windows_procedure(self):
+        self.profile.clear()
+        (fw.DMI / "sys_vendor").write_text("FUJITSU CLIENT COMPUTING LIMITED")
+        (fw.DMI / "product_name").write_text("FMVU24011")
+        platform = Machine()
+        platform.observe = hw.observe
+        platform.candidate = dict(state="hold", detail="この安定版配布元で機種の掲載を確認できません。")
+        engine = Engine(Journal(self.root / "journal"), platform)
+        view = engine.check(platform.actor(":1.2"))
+        self.assertEqual(view["state"], "hold")
+        self.assertIn("安定版配布元", view["detail"])
+        self.assertIn("Windows 10", view["detail"])
+        self.assertEqual(view.get("support_url"), "https://azby.fmworld.net/app/customer/driversearch/pc/"
+                         "drvdownload?driverNumber=E1033626&mode=0")
+        self.assertFalse(view["can_prepare"] or view["can_approve"])
+        self.assertIsNone(engine.db.active())
+
+    def test_fujitsu_guide_requires_the_exact_model_even_without_esrt(self):
+        self.profile.clear()
+        (self.esrt / "fw_type").write_text("0")
+        platform = Machine()
+        platform.observe = hw.observe
+        engine = Engine(Journal(self.root / "journal"), platform)
+        for vendor, product, sku, matched in (
+                ("FUJITSU", "LIFEBOOK U939/B", "FMVU24011", True),
+                ("FUJITSU", "LIFEBOOK U939/B", "FMVU24001", False),
+                ("FUJITSU", "FMVU240110", "", False),
+                ("Other OEM", "FMVU24011", "", False)):
+            with self.subTest(vendor=vendor, product=product, sku=sku):
+                for name, value in (("sys_vendor", vendor), ("product_name", product), ("product_sku", sku)):
+                    (fw.DMI / name).write_text(value)
+                view = engine.status(platform.actor(":1.2"))
+                self.assertEqual(bool(view.get("support_url")), matched)
+                self.assertFalse(view["can_check"] or view["can_prepare"] or view["can_approve"])
+
     def test_invalid_or_missing_instruction_url_preserves_other_link_and_firmware_state(self):
         self.stage_cod()
         self.profile["recovery_url"] = "https://vendor.example/support/recovery"
         for url in (None, ["bad"], "file:///tmp/fake", "https://user@vendor.example/recovery",
-                    "https://vendor.example/a%2fb", "https://vendor.example/../recovery"):
+                    "https://vendor.example/a%2fb", "https://vendor.example/../recovery",
+                    "https://vendor.example/doc?model=A\nB", "https://vendor.example/doc?x=1#fragment"):
             with self.subTest(url=url):
                 self.profile["support_url"] = url
                 obs = hw.observe(self.plan)

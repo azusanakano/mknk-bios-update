@@ -85,6 +85,32 @@ def _display_dmi():
     return fields, model or UNKNOWN
 
 
+def _manufacturer_guide(fields):
+    vendor = (fields["sys_vendor"] or "").upper()
+    product = (fields["product_name"] or "").upper()
+    sku = (fields["product_sku"] or "").upper()
+    if vendor in ("FUJITSU", "FUJITSU CLIENT COMPUTING LIMITED") and (
+            product == "FMVU24011" or (product == "LIFEBOOK U939/B" and sku == "FMVU24011")):
+        # U939/B also ships with Thunderbolt 3 and uses a different BIOS in that configuration.
+        return ("https://azby.fmworld.net/app/customer/driversearch/pc/drvdownload?driverNumber=E1033626&mode=0",
+                "この型番（FMVU24011）に富士通が公開している BIOS 2.24 の更新ツールは Windows 10 用です。"
+                "現在版が 2.24 なら、この更新は不要です。2.21 未満の場合は、公式手順で 2.21 を経由します。")
+    return None
+
+
+def _valid_instruction_url(url):
+    if not isinstance(url, str):
+        return False
+    base, separator, query = url.partition("?")
+    if separator and not re.fullmatch(r"[A-Za-z0-9._~=&-]+", query):
+        return False
+    try:
+        host, _, _ = fw.https_origin_path(base)
+    except (Hold, ValueError):
+        return False
+    return "%" not in host
+
+
 def _esrt_resource():
     # Never convert unreadable last-attempt attributes to zero (initial/success).
     matches = []
@@ -556,7 +582,8 @@ def observe(plan=None):
                version_format="", boot=_uuid(fw.BOOT_ID), machine="", can_identify=False,
                reservation="unknown", detail="", history="", fw_version=None, capsule_flags=None, prepare_block="",
                attempt_version=None, attempt_status=None, attempt_comparable=False,
-               new_failure=False, running=None, power="", support_url="", recovery_url="")
+               new_failure=False, running=None, power="", support_url="", recovery_url="",
+               manufacturer_guide=_manufacturer_guide(fields))
     reasons = []
     try:
         (obs["guid"], obs["fw_version"], obs["attempt_version"], obs["attempt_status"],
@@ -573,13 +600,8 @@ def observe(plan=None):
                 obs["machine"] = _uuid(fw.DMI / "product_uuid")
             for field in ("support_url", "recovery_url"):
                 url = profile.get(field)
-                if url:
-                    try:
-                        host, _, _ = fw.https_origin_path(url)
-                    except (Hold, ValueError):
-                        continue
-                    if "%" not in host:
-                        obs[field] = url
+                if _valid_instruction_url(url):
+                    obs[field] = url
     except READ_ERRORS as exc:
         reasons.append(fw.visible(exc))
     if obs["guid"]:

@@ -4,25 +4,25 @@
 
 ## コピーして起動する
 
-Ubuntu 24.04 LTS（GNOME）と Linux Mint 22 系（Cinnamon）の x86_64 用。**`mknk-bios-update-0.1.2-x86_64.AppImage` 一つ**を対象 PC のホームフォルダーなどにコピーする。実行権限を付けたら、ファイルをダブルクリックするか次のように起動する。
+Ubuntu 24.04 LTS（GNOME）と Linux Mint 22 系（Cinnamon）の x86_64 用。**`mknk-bios-update-0.1.3-x86_64.AppImage` 一つ**を対象 PC のホームフォルダーなどにコピーする。実行権限を付けたら、ファイルをダブルクリックするか次のように起動する。
 
 ```sh
-chmod +x ./mknk-bios-update-0.1.2-x86_64.AppImage
-./mknk-bios-update-0.1.2-x86_64.AppImage
+chmod +x ./mknk-bios-update-0.1.3-x86_64.AppImage
+./mknk-bios-update-0.1.3-x86_64.AppImage
 ```
 
 通常ユーザーで開くと、機種名と現在の BIOS 版をローカルで読み取る。**更新情報を確認**を選ぶと、OS の管理者認証を通じて、その画面だけが使える一時ヘルパーを起動する。GNOME などで画面に「更新計画を開く」が表示された場合は、そのボタンを選んで現在の画面で操作するための管理者認証を行う。更新ファイルを fwupd に渡すのは、その後の「この更新を承認」を選んだとき。照会や承認前の準備中に画面を閉じるとヘルパーは終了する。送信許可を照合中に閉じた場合は、受け取った未使用の許可を取り消す。依頼を fwupd へ送った後は、結果の記録に必要な間だけ接続を維持する。
 
 更新の予約と履歴は対象 PC に保存する。再起動後は同じ AppImage を開き、「更新情報を確認」で結果を読み直す。ポータブル版はシステムへのサービス登録やログイン時の自動起動登録を行わない。すでにパッケージ版の端末サービスがある PC では、更新操作にはアプリ一覧の「BIOS 更新」を使う。
 
-GTK と更新の検証に使うライブラリはイメージに収録している。対象 OS の Python 3.12 を使い、実機への適用には OS 側の fwupd 2.0.20 以降、polkit（`pkexec`）、logind、UDisks などの稼働と、下記の機種別設定が必要。FUSE を利用できない環境では、同じファイルを `./mknk-bios-update-0.1.2-x86_64.AppImage --appimage-extract-and-run` で起動できる。[AppImage の起動方法](https://docs.appimage.org/user-guide/troubleshooting/fuse.html)
+GTK と更新の検証に使うライブラリはイメージに収録している。対象 OS の Python 3.12 を使い、実機への適用には OS 側の fwupd 2.0.20 以降、polkit（`pkexec`）、logind、UDisks などの稼働と、下記の機種別設定が必要。FUSE を利用できない環境では、同じファイルを `./mknk-bios-update-0.1.3-x86_64.AppImage --appimage-extract-and-run` で起動できる。[AppImage の起動方法](https://docs.appimage.org/user-guide/troubleshooting/fuse.html)
 
 ## パッケージ版をインストールする
 
 アプリ一覧への登録と再ログイン時の自動確認を使う場合は、Debian パッケージを使う。以前の版からの更新も同じ手順で行う。ダウンロードしたディレクトリで次を実行する。
 
 ```sh
-sudo apt install ./mknk-bios-update_0.1.2_amd64.deb
+sudo apt install ./mknk-bios-update_0.1.3_amd64.deb
 mknk-bios-update
 ```
 
@@ -42,6 +42,8 @@ mknk-bios-update
 ## 対応機種と端末の設定
 
 機種情報は Linux の DMI、更新対象は ESRT のシステム BIOS 資源と fwupd の Device ID から取得する。Linux の更新経路を確定できない機器でも、読み取れた機種と現在版、保留理由を表示する。
+
+富士通 LIFEBOOK U939/B の型名 **FMVU24011**（Thunderbolt 3 非対応）では、保留画面の「メーカーの更新手順」から型名専用の案内を開ける。富士通が掲載している BIOS 2.24 の更新ツールは Windows 10 用。Linux で現在版を確認するには `cat /sys/class/dmi/id/bios_version` を使う。現在版が 2.24 ならこの更新は不要。2.21 未満から公式ツールで更新する場合は 2.21 を経由する。[富士通の型名別ダウンロード](https://azby.fmworld.net/app/customer/driversearch/pc/drvlistm?modelName=FMVU24011&reload=1)・[BIOS 2.24 の公式手順](https://azby.fmworld.net/app/customer/driversearch/pc/drvdownload?driverNumber=E1033626&mode=0)
 
 実機への適用には、対象の基板・BIOS・配送方式を検証した管理者所有の `/etc/mknk-bios-update.json` が必要。AppImage では root のヘルパーが設定を読み取る。パッケージ版では所有者・グループを `root:mknk-bios`、モードを `0640` にすると専用ワーカーも読み取れる。実機で検証済みの機種プロファイルはこの配布物には同梱していない。プロファイルの必須項目、FMP 対象、Secure Boot と ESP の照合方法は詳細設計の「同梱のコマンドラインサンプル」に記載している。[詳細設計](mknk-bios-update-design-and-sample/Linux-BIOS-Updater-Design.md)
 

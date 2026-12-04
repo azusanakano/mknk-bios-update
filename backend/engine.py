@@ -239,6 +239,12 @@ class Engine:
                          detail=obs["detail"] or "実機の更新対象または既存予約を確認できません。")
             else:
                 self.idle_view(v, actor, obs, saved)
+            guide = obs.get("manufacturer_guide")
+            if (guide and v["state"] == "hold" and not (plan or saved or reason)
+                    and v.get("support_url", guide[0]) == guide[0]
+                    and obs["reservation"] != "foreign" and obs["running"] is not True):
+                v["support_url"], note = guide
+                v["detail"] = "\n".join(filter(None, (v["detail"], note)))
             if (v.get("source") or "").startswith("安定版ミラー ") and not v.get("synced"):
                 v["synced"] = "未確認"
             if not actor.writable:
